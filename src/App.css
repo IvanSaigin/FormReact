@@ -1,0 +1,86 @@
+.container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.form {
+  background: white;
+  padding: 30px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: auto;
+}
+
+input {
+  padding: 10px;
+  font-size: 14px;
+}
+
+button {
+  padding: 10px;
+  background: #646cff;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #535bf2;
+}
+
+.block-rules {
+  padding: 14px 16px;
+  background: #f5f7ff;
+  border-radius: 10px;
+  border: 1px solid #e4e7ff;
+  font-size: 13px;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.block-rules span {
+  position: relative;
+  padding-left: 20px;
+  display: block;
+}
+
+.block-rules_red {
+  border: 1px solid #ff0000;
+  background-color: #fcb9b9;
+}
+
+.block-rules_green {
+  background-color: #c1fcb6;
+  border: 1px solid #40ff00;
+}
+
+.block-span_red {
+  color: red;
+  font-weight: bold;
+}
+
+.block-span_green {
+  font-weight: bold;
+  color: green;
+}
+
+.error::before {
+  content: "✖";
+  color: #e74c3c;
+  margin-right: 8px;
+}
+
+.success::before {
+  content: "✓";
+  color: #2ecc71;
+  font-weight: bold;
+  margin-right: 8px;
+}
