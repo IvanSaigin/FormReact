@@ -1,161 +1,111 @@
-import { useState } from 'react'
+import { useState, useOptimistic, startTransition, useActionState } from 'react'
 import './App.css'
-import * as yup from 'yup'
-import { useRef } from 'react'
 
-const validatePassword = yup.string().min(8, 'minLength')
-  .matches(/[!@#$%^&*()_+=]/, 'specialChar').matches(/[A-ZА-Я]/, 'upperCase').matches(/[a-zа-я]/, 'lowerCase').matches(/[0-9]/, 'number')
-
-const validateEmail = yup.string().email()
-
+const initialComments = [
+  {
+    id: 1,
+    text: "Первый комментарий", pending: false
+  },
+  {
+    id: 2,
+    text: "Очень полезная статья 👍", pending: false
+  },
+  {
+    id: 3,
+    text: "Спасибо за объяснение!", pending: false
+  },
+  {
+    id: 4,
+    text: "Можно пример посложнее?", pending: false
+  },
+  {
+    id: 5,
+    text: "Жду продолжения 👀", pending: false
+  },
+];
 
 function App() {
+  const [text, setText] = useState('')
+  const [comments, setComments] = useState(initialComments)
+  const [state, formAction, isPending] = useActionState(handleSubmit, { success: false, error: false, message: '' })
+  // [оптимистичноеСостояние, функцияОбновления]
+  const [optimisticComments, addOptimisticComment] = useOptimistic(
+    comments, // текущее реальное состояние
+    (state, newComment) => {
+      return [...state, { ...newComment, pending: true }]
+    } // как обновить состояние
+  )
 
+  async function handleSubmit(_, formData) {
+    const oldText = formData.get('textarea')
 
-  const refButton = useRef(null)
-
-  const [inputValue, setInputValue] = useState({
-    email: '',
-    password: '',
-    repeatPassword: ''
-  })
-
-  const [inputErrors, setInputErrors] = useState({
-    email: false,
-    password: false,
-    repeatPassword: false
-  })
-
-  const [massageValidate, setMassageValidate] = useState([
-    { massage: "Пароль должен содержать не менее 8 символов", isSuccess: false, tagError: 'minLength' },
-    { massage: "Пароль должен содержать как минимум 1 специальный символ", isSuccess: false, tagError: 'specialChar' },
-    { massage: "Пароль должен содержать как минимум 1 заглавную букву", isSuccess: false, tagError: 'upperCase' },
-    { massage: "Пароль должен содержать как минимум 1 строчную букву", isSuccess: false, tagError: 'lowerCase' },
-    { massage: "Пароль должен содержать как минимум 1 цифру", isSuccess: false, tagError: 'number' }
-  ])
-
-
-  const setFieldError = (field, value) => {
-    setInputErrors(prev => ({
-      ...prev,
-      [field]: value
-    }))
-  }
-
-  const isFormValid = (values, errors) => Object.values(values).every(Boolean) && Object.values(errors).every(value => !value)
-
-  const onChangeInput = (name, newValue) => {
-
-    setInputValue(prev => ({ ...prev, [name]: newValue }));
-
-    // Проверка пароля
-    if (name === 'password') {
-      try {
-
-        validatePassword.validateSync(newValue, { abortEarly: false });
-
-        setMassageValidate(prev =>
-          prev.map(item => ({ ...item, isSuccess: true }))
-        );
-
-        setFieldError(name, false);
-
-      } catch (err) {
-
-        setMassageValidate(prev =>
-          prev.map(item => ({
-            ...item,
-            isSuccess: !err.errors.includes(item.tagError)
-          }))
-        );
-
-        setFieldError(name, true);
-
+    if (!oldText || oldText.trim() === '') {
+      return {
+        success: false,
+        error: true,
+        message: 'Комментарий не может быть пустым',
       }
     }
+    setText('')
 
-    if (name === 'repeatPassword') {
-      inputErrors.repeatPassword =
-        newValue !== inputValue.password
+    const newComment = {
+      id: Date.now(),
+      text: oldText,
+      pending: true
     }
 
-    if (isFormValid(inputValue, inputErrors)) {
-      refButton.current?.focus()
-    }
-  };
+    startTransition(() => {
+      addOptimisticComment(newComment)
+    })
 
-  const onBlurRepeatPassword = ({ target }) => {
-    setInputErrors(prev => ({
-      ...prev,
-      repeatPassword: target.value !== inputValue.password
-    }))
-  }
-
-
-  const onBlurEmail = ({ target }) => {
     try {
-      validateEmail.validateSync(target.value)
-      setFieldError(target.name, false);
+      await new Promise((resolve, reject) => setTimeout(reject, 2500))
 
-    } catch (err) {
-      setFieldError(target.name, true);
+      startTransition(() => {
+        setComments(prev => [...prev, { ...newComment, pending: false }])
+      })
 
+      return {
+        success: true,
+        error: false,
+        message: 'Комментарий добавлен!',
+      }
+
+    } catch (error) {
+      startTransition(() => {
+        setComments(prev => prev.filter(c => c.id !== newComment.id))
+      })
+
+      return {
+        success: false,
+        error: true,
+        message: 'Ошибка при отправке',
+      }
     }
-
   }
 
-  const onSubmit = (e) => {
-    e.preventDefault()
-
-    console.log(inputValue)
-
-  }
 
   return (
-    <div className="container">
-      <form className="form" onSubmit={onSubmit}>
+    <div style={{ maxWidth: 500, margin: "0 auto" }}>
+      <h2>Комментарии</h2>
 
-        <h2>Регистрация</h2>
-
-        <input
-          type="email"
-          placeholder="Email"
-          name='email'
-          value={inputValue.email}
-          onBlur={onBlurEmail}
-          onChange={({ target }) => onChangeInput(target.name, target.value)}
-
+      <ul>
+        {optimisticComments.map((comment) => (
+          <li key={comment.id}>
+            {comment.text} {comment.pending && '(отправляется...)'}
+          </li>
+        ))}
+      </ul>
+      <div>{state.message}</div>
+      <form action={formAction}>
+        <textarea name="textarea"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Введите комментарий"
+          rows={3}
+          style={{ width: "100%", marginBottom: 10 }}
         />
-        {inputErrors.email && <span className='block-rules block-rules_red block-span_red'>Неверный формат email</span>}
-
-        <input
-          type="password"
-          name='password'
-          placeholder="Пароль"
-          onChange={({ target }) => onChangeInput(target.name, target.value)}
-          value={inputValue.password}
-        />
-
-        <div className={`block-rules`}>
-          {massageValidate.map((value, index) => (
-            <span className={`password-span_green ${value.isSuccess ? 'success block-span_green' : 'error block-span_red'}`} key={index}>{value.massage}</span>
-          ))}
-        </div>
-
-        <input
-          type="password"
-          name='repeatPassword'
-          placeholder="Повторите пароль"
-          value={inputValue.repeatPassword}
-          onChange={({ target }) => onChangeInput(target.name, target.value)}
-          onBlur={onBlurRepeatPassword}
-
-        />
-
-        {inputErrors.repeatPassword && <span className='block-rules block-rules_red block-span_red'>Пароли не совпадает</span>}
-
-        <button ref={refButton} disabled={!isFormValid} type="submit">Зарегистрироваться</button>
-
+        <button type="submit">Отправить</button>
       </form>
     </div>
   )
